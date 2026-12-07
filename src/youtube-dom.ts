@@ -70,3 +70,31 @@ export function formatTime(t: number): string {
   if (h > 0) return `${h}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+let playlistObserver: MutationObserver | null = null;
+
+/** Re-run `reapply` when the playlist panel appears or disappears (async render / SPA nav). */
+export function watchPlaylistPanel(reapply: () => void): void {
+  if (playlistObserver) return;
+  const touchesPlaylist = (nodes: NodeList): boolean => {
+    for (const node of Array.from(nodes)) {
+      if (
+        node instanceof Element &&
+        (node.tagName === 'YTD-PLAYLIST-PANEL-RENDERER' ||
+          !!node.querySelector?.('ytd-playlist-panel-renderer'))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+  playlistObserver = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (touchesPlaylist(mutation.addedNodes) || touchesPlaylist(mutation.removedNodes)) {
+        reapply();
+        return;
+      }
+    }
+  });
+  playlistObserver.observe(document.body, { childList: true, subtree: true });
+}
+

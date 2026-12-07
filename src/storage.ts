@@ -18,14 +18,16 @@ export const DEFAULT_SETTINGS: Settings = {
 const SETTINGS_KEY = 'sectionloop:settings';
 const regionKey = (videoId: string) => `sectionloop:region:${videoId}`;
 
+// Only the playback rate is persisted. Hide suggestions / hide comments are session-only.
 export async function loadSettings(): Promise<Settings> {
   const raw = await chrome.storage.sync.get(SETTINGS_KEY);
-  return { ...DEFAULT_SETTINGS, ...(raw[SETTINGS_KEY] ?? {}) };
+  const stored = raw[SETTINGS_KEY] ?? {};
+  return { ...DEFAULT_SETTINGS, rate: stored.rate ?? DEFAULT_SETTINGS.rate };
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
   const next = { ...(await loadSettings()), ...patch };
-  await chrome.storage.sync.set({ [SETTINGS_KEY]: next });
+  await chrome.storage.sync.set({ [SETTINGS_KEY]: { rate: next.rate } });
   return next;
 }
 

@@ -6,6 +6,7 @@ import {
   getVideoElement,
   waitForAnchor,
   applyHideStyles,
+  watchPlaylistPanel,
 } from './youtube-dom';
 import {
   loadRegion,
@@ -145,13 +146,11 @@ function rerender(): void {
       },
       onToggleHideSuggestions: () => {
         state.settings = { ...state.settings, hideSuggestions: !state.settings.hideSuggestions };
-        void saveSettings({ hideSuggestions: state.settings.hideSuggestions });
         applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
         rerender();
       },
       onToggleHideComments: () => {
         state.settings = { ...state.settings, hideComments: !state.settings.hideComments };
-        void saveSettings({ hideComments: state.settings.hideComments });
         applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
         rerender();
       },
@@ -173,7 +172,9 @@ async function boot(): Promise<void> {
   if (!videoId) return;
 
   state.videoId = videoId;
-  state.settings = await loadSettings();
+  // Only the playback rate is persisted; hide toggles are session-only.
+  const persisted = await loadSettings();
+  state.settings = { ...state.settings, rate: persisted.rate };
   applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
 
   const saved = await loadRegion(videoId);
@@ -209,6 +210,9 @@ function teardown(): void {
 }
 
 async function start(): Promise<void> {
+  watchPlaylistPanel(() => {
+    applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
+  });
   await boot();
   // YouTube is a single-page app: re-run on every navigation.
   window.addEventListener('yt-navigate-finish', () => {

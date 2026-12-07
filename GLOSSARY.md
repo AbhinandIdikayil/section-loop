@@ -17,9 +17,9 @@ _Avoid_: Segment, section (in prose), clip, ab, loop (as a noun for the span)
 
 **Loop Restore**: On revisiting a video with a saved **Region**, showing the **Region**'s markers with the **Loop Toggle** off — never auto-enabling looping.
 
-**Hide Suggestions**: The toggle that hides YouTube's right-side suggestions rail on the watch page. Independent of other toggles and remembered across sessions.
+**Hide Suggestions**: The toggle that hides YouTube's right-side suggestions rail on the watch page (or, when a playlist panel is present, only the recommendations inside it). Independent of other toggles; session-only, not persisted.
 
-**Hide Comments**: The toggle that hides the comments section on the watch page. Independent of other toggles and remembered across sessions.
+**Hide Comments**: The toggle that hides the comments section on the watch page. Independent of other toggles; session-only, not persisted.
 
 **Playback Rate**: The global speed at which the video plays, chosen from preset values; remembered across sessions and shared by all videos.
 
