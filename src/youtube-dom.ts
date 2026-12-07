@@ -44,7 +44,8 @@ export function applyHideStyles(hideSuggestions: boolean, hideComments: boolean)
   }
   const rules: string[] = [];
   if (hideSuggestions) {
-    rules.push('ytd-watch-next-secondary-results-renderer, #secondary { display: none !important; }');
+    // Hide only the recommendations, not #secondary itself — the playlist panel lives in the same rail.
+    rules.push('ytd-watch-next-secondary-results-renderer, #related { display: none !important; }');
   }
   if (hideComments) {
     rules.push('#comments, ytd-comments#comments { display: none !important; }');
