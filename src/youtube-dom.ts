@@ -36,7 +36,9 @@ export function waitForAnchor(cb: (anchor: Element) => void): void {
 }
 
 export function applyHideStyles(hideSuggestions: boolean, hideComments: boolean): void {
+  const hasPlaylist = !document.querySelector('ytd-playlist-panel-renderer')?.hasAttribute('hidden');
   let style = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
+
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
@@ -44,12 +46,18 @@ export function applyHideStyles(hideSuggestions: boolean, hideComments: boolean)
   }
   const rules: string[] = [];
   if (hideSuggestions) {
-    // Hide only the recommendations, not #secondary itself — the playlist panel lives in the same rail.
-    rules.push('ytd-watch-next-secondary-results-renderer, #related { display: none !important; }');
+    // Hide only the recommendations, not #secondary   — the playlist panel lives in the same rail.
+    if (hasPlaylist) {
+      rules.push('ytd-watch-next-secondary-results-renderer, #related { display: none !important; }');
+    } else {
+      rules.push('#secondary { display: none !important; }');
+    }
+
   }
   if (hideComments) {
     rules.push('#comments, ytd-comments#comments { display: none !important; }');
   }
+
   style.textContent = rules.join('\n');
 }
 
