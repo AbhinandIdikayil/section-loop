@@ -1,0 +1,220 @@
+import { render, h } from 'preact';
+import { Panel } from './panel';
+import css from './panel.css?inline';
+import {
+  getVideoId,
+  getVideoElement,
+  waitForAnchor,
+  applyHideStyles,
+} from './youtube-dom';
+import {
+  loadRegion,
+  saveRegion,
+  clearRegion,
+  loadSettings,
+  saveSettings,
+  type Region,
+  type Settings,
+} from './storage';
+
+const CONTAINER_ID = 'sectionloop-panel-root';
+
+interface AppState {
+  videoId: string | null;
+  region: Region | null;
+  looping: boolean;
+  settings: Settings;
+  duration: number;
+}
+
+const state: AppState = {
+  videoId: null,
+  region: null,
+  looping: false,
+  settings: { rate: 1, hideSuggestions: false, hideComments: false },
+  duration: 0,
+};
+
+let container: HTMLDivElement | null = null;
+let timeupdateHandler: (() => void) | null = null;
+let metadataHandler: (() => void) | null = null;
+let rateHandler: (() => void) | null = null;
+
+function getVideo(): HTMLVideoElement | null {
+  return getVideoElement();
+}
+
+function seekToStart(): void {
+  const video = getVideo();
+  if (video && state.region) video.currentTime = state.region.a;
+}
+
+function applyRate(): void {
+  const video = getVideo();
+  if (video) video.playbackRate = state.settings.rate;
+}
+
+function detachVideoListeners(): void {
+  const video = getVideo();
+  if (video) {
+    if (timeupdateHandler) video.removeEventListener('timeupdate', timeupdateHandler);
+    if (metadataHandler) video.removeEventListener('loadedmetadata', metadataHandler);
+  }
+  if (rateHandler) {
+    document.removeEventListener('ratechange', rateHandler, true);
+    rateHandler = null;
+  }
+  timeupdateHandler = null;
+  metadataHandler = null;
+}
+
+function attachVideoListeners(): void {
+  const video = getVideo();
+  if (!video) return;
+  timeupdateHandler = () => {
+    if (!state.looping || !state.region) return;
+    if (video.currentTime >= state.region.b - 0.05) {
+      video.currentTime = state.region.a;
+    }
+  };
+  metadataHandler = () => {
+    state.duration = Number.isFinite(video.duration) ? video.duration : 0;
+    applyRate();
+    rerender();
+  };
+  // YouTube can reset the rate on its own UI events; reapply ours.
+  rateHandler = () => {
+    if (Math.abs(video.playbackRate - state.settings.rate) > 0.01) {
+      video.playbackRate = state.settings.rate;
+    }
+  };
+  video.addEventListener('timeupdate', timeupdateHandler);
+  video.addEventListener('loadedmetadata', metadataHandler);
+  document.addEventListener('ratechange', rateHandler, true);
+  state.duration = Number.isFinite(video.duration) ? video.duration : 0;
+}
+
+function setRegion(region: Region | null, opts: { persist?: boolean } = {}): void {
+  const { persist = true } = opts;
+  if (region && region.a > region.b) region = { a: region.b, b: region.a }; // auto-swap
+  if (region && region.b - region.a < 0.1) region = { a: region.a, b: region.a + 0.1 };
+  state.region = region;
+  if (!region) {
+    state.looping = false;
+    if (persist && state.videoId) void clearRegion(state.videoId);
+  } else if (persist && state.videoId) {
+    void saveRegion(state.videoId, region);
+  }
+  rerender();
+}
+
+function rerender(): void {
+  if (!container) return;
+  const videoId = state.videoId;
+  if (!videoId) return;
+  render(
+    h(Panel, {
+      videoId,
+      region: state.region,
+      looping: state.looping,
+      settings: state.settings,
+      duration: state.duration,
+      getCurrentTime: () => getVideo()?.currentTime ?? 0,
+      onSetA: () => {
+        const t = getVideo()?.currentTime ?? 0;
+        const b = state.region?.b ?? (state.duration > t ? state.duration : t + 1);
+        setRegion({ a: t, b }); // swap handles b < a
+      },
+      onSetB: () => {
+        const t = getVideo()?.currentTime ?? 0;
+        setRegion({ a: state.region?.a ?? 0, b: t }); // swap handles b < a
+      },
+      onToggleLoop: () => {
+        if (!state.region) return;
+        state.looping = !state.looping;
+        if (state.looping) seekToStart();
+        rerender();
+      },
+      onClear: () => setRegion(null),
+      onRegionChange: (region: Region) => setRegion(region),
+      onRateChange: (rate: number) => {
+        state.settings = { ...state.settings, rate };
+        void saveSettings({ rate });
+        applyRate();
+        rerender();
+      },
+      onToggleHideSuggestions: () => {
+        state.settings = { ...state.settings, hideSuggestions: !state.settings.hideSuggestions };
+        void saveSettings({ hideSuggestions: state.settings.hideSuggestions });
+        applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
+        rerender();
+      },
+      onToggleHideComments: () => {
+        state.settings = { ...state.settings, hideComments: !state.settings.hideComments };
+        void saveSettings({ hideComments: state.settings.hideComments });
+        applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
+        rerender();
+      },
+    }),
+    container
+  );
+}
+
+function injectStyles(): void {
+  if (document.getElementById('sectionloop-panel-style')) return;
+  const style = document.createElement('style');
+  style.id = 'sectionloop-panel-style';
+  style.textContent = css;
+  document.head.appendChild(style);
+}
+
+async function boot(): Promise<void> {
+  const videoId = getVideoId();
+  if (!videoId) return;
+
+  state.videoId = videoId;
+  state.settings = await loadSettings();
+  applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
+
+  const saved = await loadRegion(videoId);
+  state.region = saved; // restored markers, loop stays off
+  state.looping = false;
+
+  waitForAnchor((anchor) => {
+    if (container?.isConnected) {
+      rerender();
+      return;
+    }
+    injectStyles();
+    container = document.createElement('div');
+    container.id = CONTAINER_ID;
+    anchor.before(container); // between channel row and description
+    attachVideoListeners();
+    applyRate();
+    rerender();
+  });
+}
+
+function teardown(): void {
+  detachVideoListeners();
+  if (container) {
+    render(null, container);
+    container.remove();
+    container = null;
+  }
+  state.videoId = null;
+  state.region = null;
+  state.looping = false;
+  state.duration = 0;
+}
+
+async function start(): Promise<void> {
+  await boot();
+  // YouTube is a single-page app: re-run on every navigation.
+  window.addEventListener('yt-navigate-finish', () => {
+    teardown();
+    void boot();
+  });
+}
+
+void start();

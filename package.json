@@ -1,0 +1,22 @@
+{
+  "name": "sectionloop",
+  "version": "0.1.0",
+  "description": "Loop a specific part of any YouTube video — A–B looping, speed control and a distraction-free watch page.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "preact": "^10.24.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.9.0",
+    "@types/chrome": "^0.0.270",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0"
+  }
+}

@@ -1,0 +1,63 @@
+const STYLE_ID = 'sectionloop-hide-style';
+
+export function getVideoId(): string | null {
+  return new URLSearchParams(window.location.search).get('v');
+}
+
+export function getVideoElement(): HTMLVideoElement | null {
+  return document.querySelector<HTMLVideoElement>('video.html5-main-video') ?? document.querySelector('video');
+}
+
+/** Where the Panel bar is inserted: between the channel row and the description. */
+export function findPanelAnchor(): Element | null {
+  const description = document.querySelector('ytd-watch-metadata #description');
+  return (
+    description ??
+    document.querySelector('#description') ??
+    document.querySelector('ytd-watch-metadata')
+  );
+}
+
+/** Wait until the watch-metadata area exists (YouTube renders it asynchronously). */
+export function waitForAnchor(cb: (anchor: Element) => void): void {
+  const tryInsert = () => {
+    const anchor = findPanelAnchor();
+    if (anchor) {
+      cb(anchor);
+      return true;
+    }
+    return false;
+  };
+  if (tryInsert()) return;
+  const observer = new MutationObserver(() => {
+    if (tryInsert()) observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
+export function applyHideStyles(hideSuggestions: boolean, hideComments: boolean): void {
+  let style = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
+  if (!style) {
+    style = document.createElement('style');
+    style.id = STYLE_ID;
+    document.head.appendChild(style);
+  }
+  const rules: string[] = [];
+  if (hideSuggestions) {
+    rules.push('ytd-watch-next-secondary-results-renderer, #secondary { display: none !important; }');
+  }
+  if (hideComments) {
+    rules.push('#comments, ytd-comments#comments { display: none !important; }');
+  }
+  style.textContent = rules.join('\n');
+}
+
+export function formatTime(t: number): string {
+  if (!Number.isFinite(t) || t < 0) return '0:00';
+  const total = Math.floor(t);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  const h = Math.floor(m / 60);
+  if (h > 0) return `${h}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
