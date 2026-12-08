@@ -55,6 +55,13 @@ function applyRate(): void {
   if (video) video.playbackRate = state.settings.rate;
 }
 
+/** Until the user touches anything, the region spans the whole video (A at 0, B at end). */
+function ensureDefaultRegion(): void {
+  if (!state.region && state.duration > 0) {
+    state.region = { a: 0, b: state.duration };
+  }
+}
+
 function detachVideoListeners(): void {
   const video = getVideo();
   if (video) {
@@ -80,6 +87,7 @@ function attachVideoListeners(): void {
   };
   metadataHandler = () => {
     state.duration = Number.isFinite(video.duration) ? video.duration : 0;
+    ensureDefaultRegion();
     applyRate();
     rerender();
   };
@@ -93,6 +101,7 @@ function attachVideoListeners(): void {
   video.addEventListener('loadedmetadata', metadataHandler);
   document.addEventListener('ratechange', rateHandler, true);
   state.duration = Number.isFinite(video.duration) ? video.duration : 0;
+  ensureDefaultRegion();
 }
 
 function setRegion(region: Region | null, opts: { persist?: boolean } = {}): void {
@@ -136,7 +145,13 @@ function rerender(): void {
         if (state.looping) seekToStart();
         rerender();
       },
-      onClear: () => setRegion(null),
+      onClear: () => {
+        // Reset to the default full-video region and drop any persisted region.
+        if (state.videoId) void clearRegion(state.videoId);
+        state.looping = false;
+        state.region = state.duration > 0 ? { a: 0, b: state.duration } : null;
+        rerender();
+      },
       onRegionChange: (region: Region) => setRegion(region),
       onRateChange: (rate: number) => {
         state.settings = { ...state.settings, rate };

@@ -99,102 +99,108 @@ export function Panel(props: PanelProps) {
 
   return (
     <div class="sectionloop-panel" role="region" aria-label="SectionLoop controls">
-      <div class="sl-group sl-ab">
-        <button type="button" class="sl-btn sl-set" onClick={onSetA} title="Set loop start at current time">
-          A <span class="sl-time">{region ? formatTime(region.a) : '--:--'}</span>
-        </button>
-        <button type="button" class="sl-btn sl-set" onClick={onSetB} title="Set loop end at current time">
-          B <span class="sl-time">{region ? formatTime(region.b) : '--:--'}</span>
-        </button>
-      </div>
-
-      <div
-        class="sl-bar"
-        ref={barRef}
-        onPointerDown={onBarPointerDown}
-        role="slider"
-        aria-label="Loop region"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(currentTime)}
-        tabIndex={0}
-      >
-        <div class="sl-bar-track" />
-        {region && (
-          <div
-            class="sl-bar-region"
-            style={{ left: `${aFrac * 100}%`, width: `${Math.max(0, (bFrac - aFrac) * 100)}%` }}
-          />
-        )}
-        <div class="sl-bar-playhead" style={{ left: `${playFrac * 100}%` }} />
-        {region && (
-          <>
-            <div
-              class="sl-handle sl-handle-a"
-              style={{ left: `${aFrac * 100}%` }}
-              onPointerDown={startDrag('a')}
-              role="presentation"
-            />
-            <div
-              class="sl-handle sl-handle-b"
-              style={{ left: `${bFrac * 100}%` }}
-              onPointerDown={startDrag('b')}
-              role="presentation"
-            />
-          </>
-        )}
-      </div>
-
-      <button
-        type="button"
-        class={`sl-btn sl-loop ${looping ? 'sl-on' : ''}`}
-        onClick={onToggleLoop}
-        disabled={!region}
-        aria-pressed={looping}
-        title={region ? 'Toggle looping the region' : 'Set A and B first'}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" fill="currentColor"/>
-        </svg>
-        Loop
-      </button>
-
-      <button type="button" class="sl-btn sl-clear" onClick={onClear} disabled={!region} title="Clear the saved region">
-        Clear
-      </button>
-
-      <div class="sl-group sl-rates" role="group" aria-label="Playback speed">
-        {RATES.map((r) => (
-          <button
-            key={r}
-            type="button"
-            class={`sl-rate ${settings.rate === r ? 'sl-on' : ''}`}
-            onClick={() => onRateChange(r)}
-          >
-            {r}×
+      <div class="sl-row sl-row-top">
+        <div class="sl-group sl-ab">
+          <button type="button" class="sl-btn sl-set" onClick={onSetA} title="Set loop start at current time">
+            A <span class="sl-time">{region ? formatTime(region.a) : '--:--'}</span>
           </button>
-        ))}
+          <button type="button" class="sl-btn sl-set" onClick={onSetB} title="Set loop end at current time">
+            B <span class="sl-time">{region ? formatTime(region.b) : '--:--'}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class={`sl-btn sl-loop ${looping ? 'sl-on' : ''}`}
+          onClick={onToggleLoop}
+          disabled={!region}
+          aria-pressed={looping}
+          title={region ? 'Toggle looping the region' : 'Set A and B first'}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" fill="currentColor" />
+          </svg>
+          Loop
+        </button>
+
+        <button type="button" class="sl-btn sl-clear" onClick={onClear} disabled={!region} title="Clear the saved region">
+          Clear
+        </button>
+
+        <div class="sl-group sl-rates" role="group" aria-label="Playback speed">
+          {RATES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              class={`sl-rate ${settings.rate === r ? 'sl-on' : ''}`}
+              onClick={() => onRateChange(r)}
+            >
+              {r}×
+            </button>
+          ))}
+        </div>
+
+        <div class="sl-group sl-hides">
+          <button
+            type="button"
+            class={`sl-btn sl-toggle ${settings.hideSuggestions ? 'sl-on' : ''}`}
+            onClick={onToggleHideSuggestions}
+            aria-pressed={settings.hideSuggestions}
+            title="Hide the suggestions rail"
+          >
+            Hide suggestions
+          </button>
+          <button
+            type="button"
+            class={`sl-btn sl-toggle ${settings.hideComments ? 'sl-on' : ''}`}
+            onClick={onToggleHideComments}
+            aria-pressed={settings.hideComments}
+            title="Hide comments"
+          >
+            Hide comments
+          </button>
+        </div>
       </div>
 
-      <div class="sl-group sl-hides">
-        <button
-          type="button"
-          class={`sl-btn sl-toggle ${settings.hideSuggestions ? 'sl-on' : ''}`}
-          onClick={onToggleHideSuggestions}
-          aria-pressed={settings.hideSuggestions}
-          title="Hide the suggestions rail"
+      <div class="sl-row sl-row-bottom">
+        <span class="sl-endpoint">{formatTime(0)}</span>
+        <div
+          class="sl-bar"
+          ref={barRef}
+          onPointerDown={onBarPointerDown}
+          role="slider"
+          aria-label="Loop region"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(currentTime)}
+          tabIndex={0}
         >
-          Hide suggestions
-        </button>
-        <button
-          type="button"
-          class={`sl-btn sl-toggle ${settings.hideComments ? 'sl-on' : ''}`}
-          onClick={onToggleHideComments}
-          aria-pressed={settings.hideComments}
-          title="Hide comments"
-        >
-          Hide comments
-        </button>
+          <div class="sl-bar-track" />
+          {region && (
+            <div
+              class="sl-bar-region"
+              style={{ left: `${aFrac * 100}%`, width: `${Math.max(0, (bFrac - aFrac) * 100)}%` }}
+            />
+          )}
+          <div class="sl-bar-playhead" style={{ left: `${playFrac * 100}%` }} />
+          {region && (
+            <>
+              <div
+                class="sl-handle sl-handle-a"
+                style={{ left: `${aFrac * 100}%` }}
+                onPointerDown={startDrag('a')}
+                role="presentation"
+              />
+              <div
+                class="sl-handle sl-handle-b"
+                style={{ left: `${bFrac * 100}%` }}
+                onPointerDown={startDrag('b')}
+                role="presentation"
+              />
+            </>
+          )}
+        </div>
+        <span class="sl-endpoint">{duration > 0 ? formatTime(duration) : '--:--'}</span>
       </div>
     </div>
   );

@@ -5,9 +5,8 @@
 
 .sectionloop-panel {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
-  flex-wrap: wrap;
   padding: 8px 12px;
   margin: 8px 0;
   border-radius: 12px;
@@ -26,6 +25,18 @@
 }
 
 .sl-group { display: flex; align-items: center; gap: 6px; }
+
+.sl-row { display: flex; align-items: center; gap: 10px; }
+.sl-row-top { flex-wrap: wrap; }
+.sl-row-bottom { flex-wrap: nowrap; }
+.sl-endpoint {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  opacity: 0.75;
+  min-width: 34px;
+  text-align: center;
+  flex: 0 0 auto;
+}
 
 .sl-btn {
   display: inline-flex;
@@ -50,8 +61,9 @@
 
 .sl-bar {
   position: relative;
-  flex: 1 1 160px;
-  min-width: 120px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 200px;
   height: 24px;
   cursor: pointer;
   touch-action: none;
@@ -60,17 +72,17 @@
   position: absolute;
   top: 50%;
   left: 0; right: 0;
-  height: 4px;
+  height: 6px;
   transform: translateY(-50%);
-  border-radius: 2px;
+  border-radius: 3px;
   background: rgba(128, 128, 128, 0.35);
 }
 .sl-bar-region {
   position: absolute;
   top: 50%;
-  height: 4px;
+  height: 6px;
   transform: translateY(-50%);
-  border-radius: 2px;
+  border-radius: 3px;
   background: #ff0033;
 }
 .sl-bar-playhead {
