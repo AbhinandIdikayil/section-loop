@@ -14,28 +14,55 @@ export interface ActionBarSlot {
   after: Element | null; // insert right after this element (the like/dislike cluster)
 }
 
+/** True only if the element is rendered with non-zero size and not hidden/inert/detached. */
+export function isElementVisible(el: Element): boolean {
+  if (el.closest('[hidden], [inert]')) return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 const DEBUG = true;
 const log = (...args: unknown[]) => {
   if (DEBUG) console.log('[SectionLoop]', ...args);
 };
 
 export function findActionBarSlot(): ActionBarSlot | null {
-  const row = document.querySelector('#top-level-buttons-computed');
-  if (!row) {
-    log('findActionBarSlot: #top-level-buttons-computed NOT found');
-    return null;
+  // YouTube can keep a hidden/stale copy of the action row in the DOM during SPA
+  // navigation (display:none / zero-size). Only accept a *visible* row.
+  const rows = document.querySelectorAll('#top-level-buttons-computed');
+  let hiddenCopies = 0;
+  for (const row of Array.from(rows)) {
+    if (!isElementVisible(row)) {
+      hiddenCopies++;
+      continue;
+    }
+    const likeDislike =
+      row.querySelector('segmented-like-dislike-button-view-model') ??
+      row.querySelector('ytd-segmented-like-dislike-button-renderer') ??
+      row.querySelector('yt-segmented-like-dislike-button-view-model') ??
+      row.querySelector('#like-button');
+    log(
+      'findActionBarSlot: visible row found',
+      hiddenCopies ? `(${hiddenCopies} hidden stales skipped)` : '',
+      '| likeDislike anchor =',
+      likeDislike ? likeDislike.tagName.toLowerCase() : 'NONE'
+    );
+    return { parent: row, after: likeDislike ?? null };
   }
-  const likeDislike =
-    row.querySelector('segmented-like-dislike-button-view-model') ??
-    row.querySelector('ytd-segmented-like-dislike-button-renderer') ??
-    row.querySelector('yt-segmented-like-dislike-button-view-model') ??
-    row.querySelector('#like-button');
-  log('findActionBarSlot: row found, likeDislike anchor =', likeDislike ? likeDislike.tagName.toLowerCase() : 'NONE');
-  return { parent: row, after: likeDislike ?? null };
+  log('findActionBarSlot: no visible #top-level-buttons-computed', rows.length ? `(${rows.length} hidden copies)` : '');
+  return null;
 }
 
-/** Wait until the action row exists (renders asynchronously), then report the slot. */
-export function waitForActionBar(cb: (slot: ActionBarSlot) => void): void {
+/**
+ * Wait until the action row exists (renders asynchronously), then report the slot.
+ * Returns a cancel function so a stale wait can be aborted on navigation.
+ */
+export function waitForActionBar(cb: (slot: ActionBarSlot) => void): () => void {
+  let observer: MutationObserver | null = null;
+  const cancel = () => {
+    observer?.disconnect();
+    observer = null;
+  };
   const tryInsert = (via: string) => {
     const slot = findActionBarSlot();
     if (slot) {
@@ -46,17 +73,18 @@ export function waitForActionBar(cb: (slot: ActionBarSlot) => void): void {
     log('waitForActionBar: not ready (via', via + ')');
     return false;
   };
-  if (tryInsert('initial')) return;
+  if (tryInsert('initial')) return cancel;
   let mutationCount = 0;
-  const observer = new MutationObserver(() => {
+  observer = new MutationObserver(() => {
     mutationCount++;
     if (tryInsert(`mutation #${mutationCount}`)) {
       log('waitForActionBar: observer disconnecting after', mutationCount, 'mutations');
-      observer.disconnect();
+      cancel();
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
   log('waitForActionBar: observer armed');
+  return cancel;
 }
 
 /** Where the Panel bar is inserted: between the channel row and the description. */
@@ -69,8 +97,16 @@ export function findPanelAnchor(): Element | null {
   );
 }
 
-/** Wait until the watch-metadata area exists (YouTube renders it asynchronously). */
-export function waitForAnchor(cb: (anchor: Element) => void): void {
+/**
+ * Wait until the watch-metadata area exists (YouTube renders it asynchronously).
+ * Returns a cancel function so a stale wait can be aborted on navigation.
+ */
+export function waitForAnchor(cb: (anchor: Element) => void): () => void {
+  let observer: MutationObserver | null = null;
+  const cancel = () => {
+    observer?.disconnect();
+    observer = null;
+  };
   const tryInsert = () => {
     const anchor = findPanelAnchor();
     if (anchor) {
@@ -79,11 +115,12 @@ export function waitForAnchor(cb: (anchor: Element) => void): void {
     }
     return false;
   };
-  if (tryInsert()) return;
-  const observer = new MutationObserver(() => {
-    if (tryInsert()) observer.disconnect();
+  if (tryInsert()) return cancel;
+  observer = new MutationObserver(() => {
+    if (tryInsert()) cancel();
   });
   observer.observe(document.body, { childList: true, subtree: true });
+  return cancel;
 }
 
 export function applyHideStyles(hideSuggestions: boolean, hideComments: boolean): void {

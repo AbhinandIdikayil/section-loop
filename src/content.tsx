@@ -4,6 +4,7 @@ import css from './panel.css?inline';
 import {
   getVideoId,
   getVideoElement,
+  isElementVisible,
   waitForAnchor,
   waitForActionBar,
   applyHideStyles,
@@ -83,6 +84,8 @@ function ensureDefaultRegion(): void {
 }
 
 function detachVideoListeners(): void {
+  videoWaitObserver?.disconnect();
+  videoWaitObserver = null;
   const video = getVideo();
   if (video) {
     if (timeupdateHandler) video.removeEventListener('timeupdate', timeupdateHandler);
@@ -96,9 +99,25 @@ function detachVideoListeners(): void {
   metadataHandler = null;
 }
 
+let videoWaitObserver: MutationObserver | null = null;
+
 function attachVideoListeners(): void {
+  detachVideoListeners();
   const video = getVideo();
-  if (!video) return;
+  if (!video) {
+    // Video element not rendered yet (early in the SPA lifecycle) — attach as soon as it appears.
+    log('attachVideoListeners: video not in DOM yet, waiting…');
+    videoWaitObserver?.disconnect();
+    videoWaitObserver = new MutationObserver(() => {
+      if (getVideo()) {
+        videoWaitObserver?.disconnect();
+        videoWaitObserver = null;
+        attachVideoListeners();
+      }
+    });
+    videoWaitObserver.observe(document.body, { childList: true, subtree: true });
+    return;
+  }
   timeupdateHandler = () => {
     if (!state.looping || !state.region) return;
     if (video.currentTime >= state.region.b - 0.05) {
@@ -131,9 +150,9 @@ function setRegion(region: Region | null, opts: { persist?: boolean } = {}): voi
   state.region = region;
   if (!region) {
     state.looping = false;
-    if (persist && state.videoId) void clearRegion(state.videoId);
+    if (persist && state.videoId) void clearRegion(state.videoId).catch((err) => log('clearRegion failed', err));
   } else if (persist && state.videoId) {
-    void saveRegion(state.videoId, region);
+    void saveRegion(state.videoId, region).catch((err) => log('saveRegion failed', err));
   }
   rerender();
 }
@@ -167,7 +186,7 @@ function rerender(): void {
       },
       onClear: () => {
         // Reset to the default full-video region and drop any persisted region.
-        if (state.videoId) void clearRegion(state.videoId);
+        if (state.videoId) void clearRegion(state.videoId).catch((err) => log('clearRegion failed', err));
         state.looping = false;
         state.region = state.duration > 0 ? { a: 0, b: state.duration } : null;
         rerender();
@@ -175,7 +194,7 @@ function rerender(): void {
       onRegionChange: (region: Region) => setRegion(region),
       onRateChange: (rate: number) => {
         state.settings = { ...state.settings, rate };
-        void saveSettings({ rate });
+        void saveSettings({ rate }).catch((err) => log('saveSettings failed', err));
         applyRate();
         rerender();
       },
@@ -202,8 +221,12 @@ function injectStyles(): void {
   document.head.appendChild(style);
 }
 
+let cancelPanelWait: (() => void) | null = null;
+
 function mountPanel(): void {
-  waitForAnchor((anchor) => {
+  cancelPanelWait?.();
+  cancelPanelWait = waitForAnchor((anchor) => {
+    cancelPanelWait = null;
     if (container?.isConnected) {
       rerender();
       return;
@@ -220,17 +243,35 @@ function mountPanel(): void {
   });
 }
 
+// Prevents stacking up parallel waitForActionBar observers when
+// ensureActionButton fires repeatedly before the row exists.
+let insertPending = false;
+let cancelActionBarWait: (() => void) | null = null;
+
 function mountActionButton(): void {
+  if (insertPending) {
+    log('mountActionButton() already waiting for the action bar — skipping');
+    return;
+  }
+  if (actionBtn?.isConnected && isElementVisible(actionBtn)) return;
+  insertPending = true;
+  const pendingTimer = window.setTimeout(() => {
+    insertPending = false;
+    cancelActionBarWait = null;
+  }, 10_000); // don't get stuck if the row never appears
   log('mountActionButton() called; waiting for action bar…');
-  waitForActionBar((slot) => {
+  cancelActionBarWait = waitForActionBar((slot) => {
+    insertPending = false;
+    cancelActionBarWait = null;
+    window.clearTimeout(pendingTimer);
     log(
       'slot found. parent =',
       slot.parent.tagName,
       '| anchor =',
       slot.after?.tagName ?? '(none → appending at end)'
     );
-    if (actionBtn?.isConnected) {
-      log('button already connected — skipping insert');
+    if (actionBtn?.isConnected && isElementVisible(actionBtn) && actionBtn.parentElement === slot.parent) {
+      log('button already connected and visible — skipping insert');
       return;
     }
     if (!actionBtn) actionBtn = createActionButton();
@@ -271,27 +312,17 @@ function createActionButton(): HTMLButtonElement {
   return btn;
 }
 
-async function boot(): Promise<void> {
-  const videoId = getVideoId();
-  log('boot() videoId =', videoId, '| panelVisible =', panelVisible);
-  if (!videoId) return;
-  mountActionButton();
-
-  state.videoId = videoId;
-  // Only the playback rate is persisted; hide toggles are session-only.
-  const persisted = await loadSettings();
-  state.settings = { ...state.settings, rate: persisted.rate };
-  applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
-
-  const saved = await loadRegion(videoId);
-  state.region = saved; // restored markers, loop stays off
-  state.looping = false;
-
-  if (panelVisible) mountPanel();
-}
+// Incremented on every navigation/teardown so async boot() results can be discarded if stale.
+let bootGeneration = 0;
 
 function teardown(): void {
   log('teardown()', { videoId: state.videoId, hadButton: !!actionBtn, buttonConnected: actionBtn?.isConnected });
+  bootGeneration++; // invalidate any in-flight boot()
+  cancelActionBarWait?.(); // drop any pending wait for the action row
+  cancelActionBarWait = null;
+  insertPending = false;
+  cancelPanelWait?.(); // drop any pending wait for the panel anchor
+  cancelPanelWait = null;
   detachVideoListeners();
   actionBtn?.remove(); // drop our node even if YouTube left it in a stale row
   actionBtn = null;
@@ -306,6 +337,31 @@ function teardown(): void {
   state.duration = 0;
 }
 
+async function boot(): Promise<void> {
+  const gen = ++bootGeneration;
+  const videoId = getVideoId();
+  log('boot() videoId =', videoId, '| panelVisible =', panelVisible, '| gen =', gen);
+  if (!videoId) return;
+  mountActionButton();
+
+  state.videoId = videoId;
+  // Only the playback rate is persisted; hide toggles are session-only.
+  const persisted = await loadSettings();
+  if (gen !== bootGeneration) return log('boot() stale after settings load — dropping', { gen });
+  state.settings = { ...state.settings, rate: persisted.rate };
+  applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
+
+  const saved = await loadRegion(videoId);
+  if (gen !== bootGeneration) return log('boot() stale after region load — dropping', { gen });
+  state.region = saved; // restored markers, loop stays off
+  state.looping = false;
+
+  attachVideoListeners(); // every navigation, independent of panel visibility
+  applyRate();
+
+  if (panelVisible) mountPanel();
+}
+
 // YouTube rebuilds the action row on SPA navigation and can drop our inserted
 // button. Watch for that and re-insert it (throttled).
 let ensureScheduled = false;
@@ -318,9 +374,8 @@ function ensureActionButton(): void {
       log('ensureActionButton: not a watch page, skip');
       return;
     }
-    if (actionBtn && actionBtn.isConnected) {
-      log('ensureActionButton: button present, nothing to do');
-      return;
+    if (actionBtn && actionBtn.isConnected && isElementVisible(actionBtn)) {
+      return; // present and visible — nothing to do
     }
     log('ensureActionButton: button missing → re-inserting', { hadRef: !!actionBtn, videoId: getVideoId() });
     mountActionButton();
@@ -346,7 +401,9 @@ async function start(): Promise<void> {
   window.addEventListener('pageshow', ensureActionButton); // back/forward cache restores
   // Backstop: even with zero DOM mutations, re-check once a second.
   window.setInterval(() => {
-    if (getVideoId() && (!actionBtn || !actionBtn.isConnected)) ensureActionButton();
+    if (getVideoId() && (!actionBtn || !actionBtn.isConnected || !isElementVisible(actionBtn))) {
+      ensureActionButton();
+    }
   }, 1000);
 }
 
