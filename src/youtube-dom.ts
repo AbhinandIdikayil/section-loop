@@ -8,6 +8,40 @@ export function getVideoElement(): HTMLVideoElement | null {
   return document.querySelector<HTMLVideoElement>('video.html5-main-video') ?? document.querySelector('video');
 }
 
+/** Slot in YouTube's action row (like/dislike/share) for our toggle button. */
+export interface ActionBarSlot {
+  parent: Element;
+  after: Element | null; // insert right after this element (the like/dislike cluster)
+}
+
+export function findActionBarSlot(): ActionBarSlot | null {
+  const row = document.querySelector('#top-level-buttons-computed');
+  if (!row) return null;
+  const likeDislike =
+    row.querySelector('segmented-like-dislike-button-view-model') ??
+    row.querySelector('ytd-segmented-like-dislike-button-renderer') ??
+    row.querySelector('yt-segmented-like-dislike-button-view-model') ??
+    row.querySelector('#like-button');
+  return { parent: row, after: likeDislike ?? null };
+}
+
+/** Wait until the action row exists (renders asynchronously), then report the slot. */
+export function waitForActionBar(cb: (slot: ActionBarSlot) => void): void {
+  const tryInsert = () => {
+    const slot = findActionBarSlot();
+    if (slot) {
+      cb(slot);
+      return true;
+    }
+    return false;
+  };
+  if (tryInsert()) return;
+  const observer = new MutationObserver(() => {
+    if (tryInsert()) observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
 /** Where the Panel bar is inserted: between the channel row and the description. */
 export function findPanelAnchor(): Element | null {
   const description = document.querySelector('ytd-watch-metadata #description');

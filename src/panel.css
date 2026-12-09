@@ -26,6 +26,26 @@
 
 .sl-group { display: flex; align-items: center; gap: 6px; }
 
+.sl-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 5px;
+  margin-right: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.16));
+  color: var(--yt-spec-text-primary, #0f0f0f);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background 120ms ease, transform 120ms ease;
+}
+.sl-action-btn:hover { background: rgba(128, 128, 128, 0.32); transform: scale(1.06); }
+.sl-action-btn.sl-on { background: #ff0033; color: #fff; }
+.sl-action-btn.sl-on:hover { background: #e6002e; }
+
 .sl-row { display: flex; align-items: center; gap: 10px; }
 .sl-row-top { flex-wrap: wrap; }
 .sl-row-bottom { flex-wrap: nowrap; }
@@ -41,14 +61,18 @@
 .sl-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   border: 0;
-  border-radius: 16px;
-  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  height: 40px;
+  padding: 0 14px;
+  min-width: 40px;
   font: inherit;
   font-weight: 500;
   color: inherit;
-  background: rgba(128, 128, 128, 0.16);
+  background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.16));
   cursor: pointer;
   transition: background 120ms ease;
 }
@@ -111,16 +135,19 @@
 
 .sl-rate {
   border: 0;
-  border-radius: 8px;
-  padding: 4px 8px;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   font: inherit;
   font-size: 11px;
   color: inherit;
   background: transparent;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
-.sl-rate:hover { background: rgba(128, 128, 128, 0.25); }
+.sl-rate:hover { background: rgba(128, 128, 128, 0.32); }
 .sl-rate.sl-on { background: #ff0033; color: #fff; }
 
 .sl-rates { border-left: 1px solid rgba(128, 128, 128, 0.4); padding-left: 10px; }

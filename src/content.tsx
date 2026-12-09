@@ -5,6 +5,7 @@ import {
   getVideoId,
   getVideoElement,
   waitForAnchor,
+  waitForActionBar,
   applyHideStyles,
   watchPlaylistPanel,
 } from './youtube-dom';
@@ -37,6 +38,8 @@ const state: AppState = {
 };
 
 let container: HTMLDivElement | null = null;
+let actionBtn: HTMLButtonElement | null = null;
+let panelVisible = true;
 let timeupdateHandler: (() => void) | null = null;
 let metadataHandler: (() => void) | null = null;
 let rateHandler: (() => void) | null = null;
@@ -182,9 +185,66 @@ function injectStyles(): void {
   document.head.appendChild(style);
 }
 
+function mountPanel(): void {
+  waitForAnchor((anchor) => {
+    if (container?.isConnected) {
+      rerender();
+      return;
+    }
+    injectStyles();
+    if (!container) {
+      container = document.createElement('div');
+      container.id = CONTAINER_ID;
+      attachVideoListeners();
+    }
+    anchor.before(container); // between channel row and description
+    applyRate();
+    rerender();
+  });
+}
+
+function mountActionButton(): void {
+  waitForActionBar((slot) => {
+    if (actionBtn?.isConnected) return;
+    if (!actionBtn) actionBtn = createActionButton();
+    actionBtn.classList.toggle('sl-on', panelVisible);
+    actionBtn.setAttribute('aria-pressed', String(panelVisible));
+    if (slot.after && slot.after.parentElement === slot.parent) {
+      slot.after.insertAdjacentElement('afterend', actionBtn);
+    } else {
+      slot.parent.appendChild(actionBtn);
+    }
+  });
+}
+
+function togglePanel(): void {
+  panelVisible = !panelVisible;
+  actionBtn?.classList.toggle('sl-on', panelVisible);
+  actionBtn?.setAttribute('aria-pressed', String(panelVisible));
+  if (!panelVisible) {
+    container?.remove(); // keep state + listeners; just detach the view
+    return;
+  }
+  if (state.videoId) mountPanel();
+}
+
+function createActionButton(): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.className = 'sl-action-btn sl-on';
+  btn.type = 'button';
+  btn.title = 'Toggle SectionLoop panel';
+  btn.setAttribute('aria-label', 'Toggle SectionLoop panel');
+  btn.setAttribute('aria-pressed', 'true');
+  btn.innerHTML =
+    '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" fill="currentColor"/></svg>';
+  btn.addEventListener('click', togglePanel);
+  return btn;
+}
+
 async function boot(): Promise<void> {
   const videoId = getVideoId();
   if (!videoId) return;
+  mountActionButton();
 
   state.videoId = videoId;
   // Only the playback rate is persisted; hide toggles are session-only.
@@ -196,23 +256,12 @@ async function boot(): Promise<void> {
   state.region = saved; // restored markers, loop stays off
   state.looping = false;
 
-  waitForAnchor((anchor) => {
-    if (container?.isConnected) {
-      rerender();
-      return;
-    }
-    injectStyles();
-    container = document.createElement('div');
-    container.id = CONTAINER_ID;
-    anchor.before(container); // between channel row and description
-    attachVideoListeners();
-    applyRate();
-    rerender();
-  });
+  if (panelVisible) mountPanel();
 }
 
 function teardown(): void {
   detachVideoListeners();
+  actionBtn = null; // old DOM node is discarded by YouTube's SPA navigation
   if (container) {
     render(null, container);
     container.remove();
@@ -225,6 +274,7 @@ function teardown(): void {
 }
 
 async function start(): Promise<void> {
+  injectStyles();
   watchPlaylistPanel(() => {
     applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
   });
