@@ -14,32 +14,49 @@ export interface ActionBarSlot {
   after: Element | null; // insert right after this element (the like/dislike cluster)
 }
 
+const DEBUG = true;
+const log = (...args: unknown[]) => {
+  if (DEBUG) console.log('[SectionLoop]', ...args);
+};
+
 export function findActionBarSlot(): ActionBarSlot | null {
   const row = document.querySelector('#top-level-buttons-computed');
-  if (!row) return null;
+  if (!row) {
+    log('findActionBarSlot: #top-level-buttons-computed NOT found');
+    return null;
+  }
   const likeDislike =
     row.querySelector('segmented-like-dislike-button-view-model') ??
     row.querySelector('ytd-segmented-like-dislike-button-renderer') ??
     row.querySelector('yt-segmented-like-dislike-button-view-model') ??
     row.querySelector('#like-button');
+  log('findActionBarSlot: row found, likeDislike anchor =', likeDislike ? likeDislike.tagName.toLowerCase() : 'NONE');
   return { parent: row, after: likeDislike ?? null };
 }
 
 /** Wait until the action row exists (renders asynchronously), then report the slot. */
 export function waitForActionBar(cb: (slot: ActionBarSlot) => void): void {
-  const tryInsert = () => {
+  const tryInsert = (via: string) => {
     const slot = findActionBarSlot();
     if (slot) {
+      log('waitForActionBar: slot resolved via', via);
       cb(slot);
       return true;
     }
+    log('waitForActionBar: not ready (via', via + ')');
     return false;
   };
-  if (tryInsert()) return;
+  if (tryInsert('initial')) return;
+  let mutationCount = 0;
   const observer = new MutationObserver(() => {
-    if (tryInsert()) observer.disconnect();
+    mutationCount++;
+    if (tryInsert(`mutation #${mutationCount}`)) {
+      log('waitForActionBar: observer disconnecting after', mutationCount, 'mutations');
+      observer.disconnect();
+    }
   });
   observer.observe(document.body, { childList: true, subtree: true });
+  log('waitForActionBar: observer armed');
 }
 
 /** Where the Panel bar is inserted: between the channel row and the description. */
@@ -70,7 +87,8 @@ export function waitForAnchor(cb: (anchor: Element) => void): void {
 }
 
 export function applyHideStyles(hideSuggestions: boolean, hideComments: boolean): void {
-  const hasPlaylist = !document.querySelector('ytd-playlist-panel-renderer')?.hasAttribute('hidden');
+  const playlistEl = document.querySelector('ytd-playlist-panel-renderer');
+  const hasPlaylist = !!playlistEl && !playlistEl.hasAttribute('hidden');
   let style = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
 
   if (!style) {

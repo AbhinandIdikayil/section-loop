@@ -19,6 +19,11 @@ import {
   type Settings,
 } from './storage';
 
+const DEBUG = true;
+const log = (...args: unknown[]) => {
+  if (DEBUG) console.log('[SectionLoop]', ...args);
+};
+
 const CONTAINER_ID = 'sectionloop-panel-root';
 
 interface AppState {
@@ -39,10 +44,22 @@ const state: AppState = {
 
 let container: HTMLDivElement | null = null;
 let actionBtn: HTMLButtonElement | null = null;
-let panelVisible = true;
+// Panel starts hidden on each page load — the action-row button is the visible entry point.
+let panelVisible = false;
 let timeupdateHandler: (() => void) | null = null;
 let metadataHandler: (() => void) | null = null;
 let rateHandler: (() => void) | null = null;
+
+function describeElement(el: Element | null): string {
+  const chain: string[] = [];
+  let cur: Element | null = el;
+  for (let depth = 0; depth < 5 && cur; depth++) {
+    const id = cur.id ? `#${cur.id}` : '';
+    chain.push(`${cur.tagName.toLowerCase()}${id}`);
+    cur = cur.parentElement;
+  }
+  return chain.join(' < ');
+}
 
 function getVideo(): HTMLVideoElement | null {
   return getVideoElement();
@@ -204,16 +221,29 @@ function mountPanel(): void {
 }
 
 function mountActionButton(): void {
+  log('mountActionButton() called; waiting for action bar…');
   waitForActionBar((slot) => {
-    if (actionBtn?.isConnected) return;
+    log(
+      'slot found. parent =',
+      slot.parent.tagName,
+      '| anchor =',
+      slot.after?.tagName ?? '(none → appending at end)'
+    );
+    if (actionBtn?.isConnected) {
+      log('button already connected — skipping insert');
+      return;
+    }
     if (!actionBtn) actionBtn = createActionButton();
     actionBtn.classList.toggle('sl-on', panelVisible);
     actionBtn.setAttribute('aria-pressed', String(panelVisible));
     if (slot.after && slot.after.parentElement === slot.parent) {
       slot.after.insertAdjacentElement('afterend', actionBtn);
+      log('inserted AFTER', slot.after.tagName);
     } else {
       slot.parent.appendChild(actionBtn);
+      log('appended to end of', slot.parent.tagName);
     }
+    log('insert done. isConnected =', actionBtn.isConnected, '| parent chain:', describeElement(actionBtn.parentElement));
   });
 }
 
@@ -230,11 +260,11 @@ function togglePanel(): void {
 
 function createActionButton(): HTMLButtonElement {
   const btn = document.createElement('button');
-  btn.className = 'sl-action-btn sl-on';
+  btn.className = 'sl-action-btn';
   btn.type = 'button';
   btn.title = 'Toggle SectionLoop panel';
   btn.setAttribute('aria-label', 'Toggle SectionLoop panel');
-  btn.setAttribute('aria-pressed', 'true');
+  btn.setAttribute('aria-pressed', 'false');
   btn.innerHTML =
     '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" fill="currentColor"/></svg>';
   btn.addEventListener('click', togglePanel);
@@ -243,6 +273,7 @@ function createActionButton(): HTMLButtonElement {
 
 async function boot(): Promise<void> {
   const videoId = getVideoId();
+  log('boot() videoId =', videoId, '| panelVisible =', panelVisible);
   if (!videoId) return;
   mountActionButton();
 
@@ -260,8 +291,10 @@ async function boot(): Promise<void> {
 }
 
 function teardown(): void {
+  log('teardown()', { videoId: state.videoId, hadButton: !!actionBtn, buttonConnected: actionBtn?.isConnected });
   detachVideoListeners();
-  actionBtn = null; // old DOM node is discarded by YouTube's SPA navigation
+  actionBtn?.remove(); // drop our node even if YouTube left it in a stale row
+  actionBtn = null;
   if (container) {
     render(null, container);
     container.remove();
@@ -273,8 +306,33 @@ function teardown(): void {
   state.duration = 0;
 }
 
+// YouTube rebuilds the action row on SPA navigation and can drop our inserted
+// button. Watch for that and re-insert it (throttled).
+let ensureScheduled = false;
+function ensureActionButton(): void {
+  if (ensureScheduled) return;
+  ensureScheduled = true;
+  window.setTimeout(() => {
+    ensureScheduled = false;
+    if (!getVideoId()) {
+      log('ensureActionButton: not a watch page, skip');
+      return;
+    }
+    if (actionBtn && actionBtn.isConnected) {
+      log('ensureActionButton: button present, nothing to do');
+      return;
+    }
+    log('ensureActionButton: button missing → re-inserting', { hadRef: !!actionBtn, videoId: getVideoId() });
+    mountActionButton();
+  }, 400);
+}
+
 async function start(): Promise<void> {
   injectStyles();
+  const buttonKeeper = new MutationObserver(() => {
+    if (getVideoId()) ensureActionButton();
+  });
+  buttonKeeper.observe(document.body, { childList: true, subtree: true });
   watchPlaylistPanel(() => {
     applyHideStyles(state.settings.hideSuggestions, state.settings.hideComments);
   });
@@ -283,7 +341,13 @@ async function start(): Promise<void> {
   window.addEventListener('yt-navigate-finish', () => {
     teardown();
     void boot();
+    ensureActionButton();
   });
+  window.addEventListener('pageshow', ensureActionButton); // back/forward cache restores
+  // Backstop: even with zero DOM mutations, re-check once a second.
+  window.setInterval(() => {
+    if (getVideoId() && (!actionBtn || !actionBtn.isConnected)) ensureActionButton();
+  }, 1000);
 }
 
 void start();

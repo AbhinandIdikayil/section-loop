@@ -25,7 +25,7 @@ Load the extension:
 1. Open `chrome://extensions`
 2. Enable **Developer mode** (top right)
 3. **Load unpacked** → select the `dist/` folder
-4. Open any YouTube page and navigate to a watch page — the SectionLoop bar appears between the channel row and the description. A red loop button sits in the action row (next to the dislike button, before Share); it toggles the panel on/off. The panel survives SPA navigation from the homepage (no reload needed).
+4. Open any YouTube page and navigate to a watch page — a loop button appears in the action row (next to the dislike button, before Share). Click it to show/hide the SectionLoop panel between the channel row and the description. Works across SPA navigation (no reload needed).
 
 Regenerate icons after changing the script: `node scripts/generate-icons.mjs`.
 
