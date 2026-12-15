@@ -1,8 +1,8 @@
 # SectionLoop — A–B Loop for YouTube
 
-<div align="center">
-  <img src="docs/Project_12_14_2026_3_53_09_PM2.gif" alt="SectionLoop demo" width="800" />
-</div>
+https://github.com/user-attachments/assets/05b188ae-16bd-435e-96ab-99ca9806e02f
+
+Prefer YouTube? [Watch the demo on YouTube](https://youtu.be/hSJSCBPgfiY).
 
 Loop a specific part of any YouTube video. Set A and B on the progress bar, toggle the loop, control playback speed, and hide suggestions and comments for a clean watch page.
 
