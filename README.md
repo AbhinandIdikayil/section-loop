@@ -1,5 +1,9 @@
 # SectionLoop — A–B Loop for YouTube
 
+<video src="docs/Project_12_14_2026_3_53_09_PM2.mp4" controls width="100%">
+  <a href="docs/Project_12_14_2026_3_53_09_PM2.mp4">Watch demo video</a>
+</video>
+
 Loop a specific part of any YouTube video. Set A and B on the progress bar, toggle the loop, control playback speed, and hide suggestions and comments for a clean watch page.
 
 Store-ready Manifest V3 extension. Load unpacked for development.
