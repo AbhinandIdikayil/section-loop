@@ -6,7 +6,19 @@ Prefer YouTube? [Watch the demo on YouTube](https://youtu.be/hSJSCBPgfiY).
 
 Loop a specific part of any YouTube video. Set A and B on the progress bar, toggle the loop, control playback speed, and hide suggestions and comments for a clean watch page.
 
-Store-ready Manifest V3 extension. Load unpacked for development.
+## Download & Install
+
+[![Download SectionLoop](https://img.shields.io/badge/Download-SectionLoop-blue?style=for-the-badge)](https://github.com/AbhinandIdikayil/section-loop/releases/download/v0.1.0/sectionloop-v0.1.0.zip)
+
+1. Download and extract the ZIP file.
+2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+
+Open or refresh a YouTube video and click the loop button next to the dislike button to get started.
+
+**Note:** This is a manual installation for desktop Chrome. Keep the extracted folder on your computer.
+
+[View all releases](https://github.com/AbhinandIdikayil/section-loop/releases)
 
 ## Features
 
