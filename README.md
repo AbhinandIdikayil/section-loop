@@ -24,7 +24,7 @@ Open or refresh a YouTube video and click the loop button next to the dislike bu
 
 - **A–B loop**: set the region from the current playback position or drag the handles on the panel's progress strip; one region per video, remembered across visits (loop restores with markers, loop stays off). By default the region spans the whole video until you set A/B.
 - **Loop toggle**: one click to loop the region forever; turn it off for stock YouTube playback.
-- **Playback rate**: 0.5× 0.75× 1× 1.25× 1.5× 2× — global and remembered across sessions.
+- **Playback rate**: 0.5× 0.75× 1× 1.25× 1.5× 2× 3× — global and remembered across sessions.
 - **Hide suggestions / hide comments**: independent toggles, session-only (not persisted), watch pages only. When hiding suggestions with no playlist present, the whole right rail is hidden so the layout re-centers.
 - Handles YouTube's SPA navigation automatically.
 
