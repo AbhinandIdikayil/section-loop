@@ -8,7 +8,7 @@ Loop a specific part of any YouTube video. Set A and B on the progress bar, togg
 
 ## Download & Install
 
-[![Download SectionLoop](https://img.shields.io/badge/Download-SectionLoop-blue?style=for-the-badge)](https://github.com/AbhinandIdikayil/section-loop/releases/download/v0.1.0/sectionloop-v0.1.0.zip)
+[![Download SectionLoop](https://img.shields.io/badge/Download-SectionLoop-blue?style=for-the-badge)](https://github.com/AbhinandIdikayil/section-loop/releases/download/v0.1.1/sectionloop-v0.1.1.zip)
 
 1. Download and extract the ZIP file.
 2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
