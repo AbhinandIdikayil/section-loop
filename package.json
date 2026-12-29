@@ -1,6 +1,6 @@
 {
   "name": "sectionloop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Loop a specific part of any YouTube video — A–B looping, speed control and a distraction-free watch page.",
   "type": "module",
   "scripts": {
